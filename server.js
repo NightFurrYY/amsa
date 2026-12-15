@@ -254,4 +254,4 @@ const server = http.createServer(async (req, res) => {
     if (!e.code) console.error(e);
   }
 });
-server.listen(PORT, () => console.log(`AMSA running at http://localhost:${PORT}  (data: ${DATA_DIR})`));
+server.listen(PORT, '0.0.0.0', () => console.log(`AMSA running on port ${PORT} (data: ${DATA_DIR})`));
