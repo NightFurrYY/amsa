@@ -1,0 +1,11 @@
+[
+  {
+    "id": "example-1",
+    "name": "Replace with your partner counsellor",
+    "title": "Counselling Psychologist (RCI registration no. ______)",
+    "languages": ["English", "Hindi"],
+    "modes": ["video", "phone", "in person"],
+    "fee": "₹____ per session",
+    "about": "One or two sentences about their approach and specialities. Copy this file to providers.json in the data folder and list only licensed professionals who have agreed to be listed."
+  }
+]

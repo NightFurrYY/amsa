@@ -1,0 +1,31 @@
+const T = require('../js/trends.js'), B = require('../js/behaviour.js');
+const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
+const DAY = 864e5, NOW = Date.parse('2026-12-13T12:00:00');
+const d = n => new Date(NOW - n * DAY).toISOString().slice(0, 10);
+const A = (n, score, extra = {}) => ({ id: 'a' + n, kind: 'assessment', date: d(n), ts: NOW - n * DAY, score, composite: Math.round(score * 2.5), safety: false, ...extra });
+const C = (n, mood, extra = {}) => ({ id: 'c' + n, kind: 'checkin', date: d(n), ts: NOW - n * DAY, mood, ...extra });
+const run = e => T.analyse(e, B.MARKERS, NOW);
+
+let r = run([A(20, 8), A(13, 9), A(6, 7), ...Array.from({ length: 20 }, (_, i) => C(i, 4))]);
+ok(r.level === 'none', 'steady person: no warning');
+r = run([A(20, 8), A(13, 9), A(6, 7), ...Array.from({ length: 20 }, (_, i) => C(i, i === 2 ? 1 : 4))]);
+ok(r.level === 'none', 'one bad day does not trigger a warning');
+r = run([A(20, 7), A(13, 11), A(3, 16)]);
+ok(r.level === 'act' && r.items[0].kind === 'questionnaire' && /7 → 11 → 16/.test(r.items[0].text), 'questionnaire rising 3 times in a row -> act: ' + r.items[0]?.text);
+r = run([A(15, 8), A(2, 16)]);
+ok(r.items.some(i => i.kind === 'questionnaire' && i.level === 'act'), 'jump from below 11 to 15+ within 3 weeks -> act');
+r = run([...Array.from({ length: 6 }, (_, i) => C(i, 2)), ...Array.from({ length: 14 }, (_, i) => C(i + 8, 4))]);
+ok(r.items.some(i => i.kind === 'mood') && r.level !== 'none', 'mood down this week vs before: ' + r.items.find(i => i.kind === 'mood')?.text);
+r = run([...Array.from({ length: 6 }, (_, i) => C(i, 3, { sleep: 5.5, stress: 4 })), ...Array.from({ length: 14 }, (_, i) => C(i + 8, 3, { sleep: 7.5, stress: 2.2 }))]);
+ok(r.items.some(i => i.kind === 'sleep') && r.items.some(i => i.kind === 'stress'), 'less sleep and more stress this week detected');
+r = run([A(5, 18, { safety: true })]);
+ok(r.level === 'act' && r.items[0].kind === 'safety' && /14416/.test(r.items[0].text), 'recent self-harm answer -> act with Tele-MANAS');
+// markers: usual blinking ~15, last two sessions 32 and 30; posture lower twice
+const beh = (blink, posture) => ({ i: 20, m: { blink, away: 8, motion: 4, express: 60, delay: 1.5, posture } });
+const hist = [A(40, 8, { beh: beh(14, 1.1) }), A(33, 8, { beh: beh(16, 1.12) }), A(26, 9, { beh: beh(15, 1.09) }), A(9, 9, { beh: beh(32, 0.9) }), A(2, 9, { beh: beh(30, 0.88) })];
+r = run(hist);
+const mk = r.items.find(i => i.kind === 'markers');
+ok(mk && mk.keys.includes('blink') && mk.keys.includes('posture'), 'blink up and posture down in both of the last 2 sessions: ' + mk?.text);
+const once = [...hist.slice(0, 4), A(2, 9, { beh: beh(15, 1.1) })];
+ok(!run(once).items.some(i => i.kind === 'markers'), 'a change in only one session does not trigger');
+ok(typeof r.signature === 'string' && r.signature !== run(once).signature, 'signature changes when the warning changes');

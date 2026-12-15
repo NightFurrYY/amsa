@@ -1,0 +1,11 @@
+{
+  "name": "amsa",
+  "version": "2.0.0",
+  "description": "AMSA: Artificial Mental State Analyzer. Questionnaire, facial CNN and MFCC voice analysis, with user accounts and daily dashboards.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=22.13" }
+}

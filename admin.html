@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex">
+<title>AMSA Admin</title>
+<style>
+/* AMSA admin console: operator view of platform stats, booking requests and research export. */
+:root{--ink:#172554;--muted:#64748b;--line:#eadff0;--purple:#7c5cff}
+*{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;min-width:0}
+body{margin:0;background:#faf8ff;color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:20px;margin:0}main{max-width:1100px;margin:0 auto;padding:24px 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.kpi{background:#faf8ff;border-radius:14px;padding:14px}.kpi small{color:var(--muted);font-size:12px;display:block}.kpi b{font-size:26px}
+input,select{padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px}
+button{padding:10px 14px;border:0;border-radius:10px;background:var(--purple);color:#fff;font-weight:600;cursor:pointer}
+button.sec{background:#f0ecf8;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:8px 6px;border-bottom:1px solid #f3eef7;vertical-align:top}
+.scroll{overflow-x:auto}.red{color:#a3202a;font-weight:700}.muted{color:var(--muted);font-size:13px;line-height:1.6}
+code{background:#f0ecf8;padding:2px 6px;border-radius:6px;font-size:12px}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>AMSA Admin</h1><a href="/" style="color:var(--purple)">← Back to app</a></header>
+<main>
+  <div class="card" id="login">
+    <p class="muted">Enter the <code>ADMIN_TOKEN</code> the server was started with. It’s kept only in this browser tab.</p>
+    <input id="tok" type="password" placeholder="Admin token" style="width:min(360px,100%)"> <button onclick="go()">Open console</button>
+    <p id="err" class="red"></p>
+  </div>
+  <div id="app" hidden>
+    <div class="card"><h2 style="margin-top:0">Platform</h2><div class="kpis" id="kpis"></div></div>
+    <div class="card"><h2 style="margin-top:0">Session requests</h2>
+      <p class="muted">Contact each person to confirm, then update the status. Results shared with consent are shown, and endorsed risk items are flagged in red.</p>
+      <div class="scroll"><table id="bk"></table></div></div>
+    <div class="card"><h2 style="margin-top:0">Research data</h2>
+      <p class="muted">Pseudonymised export of consenting users only: no names, emails or exact dates (month only), with age bands instead of birthdates. Use it for your validation study under an approved protocol.</p>
+      <button onclick="csv()">⬇ Download research CSV</button></div>
+    <div class="card"><h2 style="margin-top:0">Counsellor directory</h2>
+      <p class="muted">Counsellors are read from <code>providers.json</code> in the data folder (or the app folder). See <code>providers.example.json</code> for the format. List only licensed professionals who have agreed to be listed.</p></div>
+  </div>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let token = sessionStorage.getItem('amsaAdmin') || '';
+  const call = (m, u, b) => fetch(u, { method: m, headers: { Authorization: 'Bearer ' + token, ...(b ? { 'Content-Type': 'application/json' } : {}) }, body: b ? JSON.stringify(b) : undefined });
+  window.go = async () => { token = $('tok').value || token; const r = await call('GET', '/api/admin/summary'); if (!r.ok) { $('err').textContent = (await r.json()).error; return; } sessionStorage.setItem('amsaAdmin', token); $('login').hidden = true; $('app').hidden = false; render(await r.json()); };
+  async function render(s) {
+    const k = (l, v) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`;
+    $('kpis').innerHTML = k('Users', s.users) + k('Active (7 days)', s.activeLast7) + k('Assessments', s.assessments) + k('Entries', s.entries) + k('Research participants', s.research) + k('Organisations', s.orgs) + k('Session requests', s.bookings) + k('Reminder subscriptions', s.pushSubs);
+    const { bookings } = await (await call('GET', '/api/admin/bookings')).json();
+    $('bk').innerHTML = '<tr><th>Requested</th><th>Person</th><th>Counsellor</th><th>When / mode</th><th>Note</th><th>Shared result</th><th>Status</th></tr>' + (bookings.map(b => `<tr><td>${new Date(b.created).toLocaleString()}</td><td>${esc(b.name)}<br><span class="muted">${esc(b.email)}</span></td><td>${esc(b.provider_id)}</td><td>${esc(b.preferred)}<br><span class="muted">${esc(b.mode)}</span></td><td>${esc(b.note)}</td>
+      <td>${b.snapshot ? `${esc(b.snapshot.instrument)} ${esc(b.snapshot.score)}/40, ${esc(b.snapshot.band)}${b.snapshot.safety ? '<br><span class="red">RISK ITEM ENDORSED</span>' : ''}` : '<span class="muted">not shared</span>'}</td>
+      <td><select onchange="setStatus(${b.id}, this.value)">${['requested', 'confirmed', 'completed', 'cancelled'].map(x => `<option ${x === b.status ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No requests yet.</td></tr>');
+  }
+  window.setStatus = async (id, status) => { await call('PUT', '/api/admin/bookings/' + id, { status }); };
+  window.csv = async () => { const r = await call('GET', '/api/admin/research.csv'); const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'amsa-research.csv'; a.click(); };
+  if (token) { $('tok').value = token; go(); }
+}
+</script>
+</body>
+</html>

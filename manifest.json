@@ -1,0 +1,14 @@
+{
+  "name": "AMSA — Artificial Mental State Analyzer",
+  "short_name": "AMSA",
+  "description": "Track your mental wellbeing daily: check-ins, facial-expression and voice-tone analysis, and reports for your doctor.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fffdf7",
+  "theme_color": "#7c5cff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

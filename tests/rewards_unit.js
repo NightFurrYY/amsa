@@ -1,0 +1,22 @@
+// AMSA coins: earning rules, caps and planet unlocks.
+const R = require('../js/rewards.js');
+let fails = 0; const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.log('FAIL', m, 'got', a, 'want', b); } else console.log('ok  ', m); };
+const days = (start, n) => Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(2026, 11, start + i)); return d.toISOString().slice(0, 10); });
+eq(R.earned({}).total, 20, 'new user gets the 20-coin welcome gift');
+eq(R.earned({ checkins: days(1, 9) }).total, 20 + 90 + 20, '9 days in a row: 10/day + one 7-day streak bonus');
+eq(R.earned({ checkins: days(1, 14) }).total, 20 + 140 + 40, '14 days in a row: two streak bonuses');
+eq(R.earned({ checkins: [...days(1, 3), ...days(5, 3)] }).lines.find(l => l.key === 'streak'), undefined, 'a missed day restarts the streak count (no bonus) but never removes coins');
+eq(R.earned({ checkins: ['2026-12-01', '2026-12-01'], assessments: ['2026-12-01', '2026-12-02'] }).lines.find(l => l.key === 'checkin').count, 2, 'an assessment day counts as a check-in day; duplicates count once');
+eq(R.earned({ assessments: ['2026-12-14', '2026-12-16', '2026-12-21'] }).lines.find(l => l.key === 'assessment').count, 2, 'weekly assessment bonus: once per calendar week');
+eq(R.earned({ activity: { '2026-12-01': { calm: 7, game: 9 } } }).total, 20 + 3 * 5 + 5 * 2, 'daily caps: 3 calm exercises, 5 games');
+eq(R.earned({ activity: { '2026-12-01': { iq: 1 }, '2026-12-10': { iq: 1 }, '2027-01-02': { iq: 1 } } }).lines.find(l => l.key === 'iq').count, 2, 'IQ test coins at most once every 30 days');
+eq(R.earned({ selftests: ['2026-12-01', '2026-12-01', '2026-12-01'] }).lines.find(l => l.key === 'selftest').count, 2, 'self-tests capped at 2 a day');
+eq(R.journey(2, [0]).canLaunch, false, '2 check-in days: still at the launch pad');
+eq(R.journey(3, [0]).canLaunch && R.journey(3, [0]).next.name, 'Mosslight', '3 days: ready to launch to Mosslight');
+eq(R.journey(9, [0, 1]).next.left, 0, '9 days with Mosslight visited: Tidewell (day 7) reachable now');
+eq(R.journey(9, [0, 1, 2]).next.left, 5, '...and Embervale needs 5 more days');
+eq(R.journey(60, [0, 1, 2, 3, 4, 5, 6, 7]).next, null, 'all eight planets visited');
+eq([R.available('fishtank', 1), R.available('fishtank', 2)], [false, true], 'shop items unlock when you land on their planet');
+eq(R.spentOf({ 'paint-sky': 20, plant: 15 }), 35, 'spending adds up');
+eq(R.weekKey('2026-12-15'), '2026-W51', 'ISO week numbers');
+console.log(fails ? fails + ' FAILED' : 'all rewards tests passed'); process.exit(fails ? 1 : 0);
